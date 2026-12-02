@@ -65,7 +65,7 @@ async function handleLobbyUpdate() {
     
     if(gameStatusRef && isHost === false){
         console.log('Client listening for game status updates...');
-        realtimeDB.onValue(gameStatusRef, (snapshot) => {
+        realtimeDB.onValue(gameStatusRef, async (snapshot) => {
             const response = snapshot.val();
             console.log('Game status updated:', response);
 
@@ -92,7 +92,7 @@ async function handleLobbyUpdate() {
                     difficultyListenerUnsubscribe = null;
                 }
                 console.log('Game ended. Returning to lobby page...');
-                navigateToLobbyPage(lobbyId);
+                await navigateToLobbyPage(lobbyId);
             }
         });
     } 
@@ -531,12 +531,10 @@ function ShowEndGameScreen(){
             true,
             'Sair do jogo',
             async () => {
-                await bingoJoyHostManager.updateGameStatus('ended');
-                await bingoJoyHostManager.SetGameState('ended');
                 modalOverlay.classList.remove('show');
                 startOverlay.classList.add('show');
                 console.log("Game ended for all players");
-                navigateToLobbyPage(lobbyId);
+                await bingoJoyHostManager.leaveGame();
             }
         );
     }

@@ -2,7 +2,7 @@ import {MiniGameHostManagerClass} from '../MinigameHostManager.js';
 import {realtimeDataBaseMethods as realtimeDB} from "../../firebaseApp.js";
 
 import * as authentication from "../../authentication.js";
-import { getCurrentLobbyId, getIsHost, leaveLobby, navigateToLobbyPage } from "../../lobby.js";
+import { getCurrentLobbyId, getIsHost, navigateToLobbyPage } from "../../lobby.js";
 
 class BingoJoyHostManager {
     constructor(userId) {
@@ -269,13 +269,13 @@ class BingoJoyHostManager {
     }
 
 
-    leaveGame() {
-        // Implement the logic to leave the game
+    async leaveGame() {
         if (this.IsHost) {
-            this.updateGameStatus('ended');
+            await this.updateGameStatus('ended');
+            await this.SetGameState('ended');
         }
 
-        leaveLobby();
+        await navigateToLobbyPage(this.lobbyId);
     }
 
     async allPlayersEndedGame() {
