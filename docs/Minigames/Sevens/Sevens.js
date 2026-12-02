@@ -24,9 +24,12 @@ discardButton.addEventListener('click', () => {
 
 function handleLeaveButtonClick(_leaveButton) {
   console.log("Setting up leave button click handler...");
-  _leaveButton.addEventListener('click', () => {
+  _leaveButton.addEventListener('click', async () => {
     console.log("Leave button clicked. Leaving the game...");
-    playerManager.redirectToLobbyPage();
+    if (isHost) {
+      await updateGameStatus('ended');
+    }
+    await playerManager.redirectToLobbyPage();
   });
 }
 

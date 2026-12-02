@@ -25,16 +25,34 @@ export function getCurrentLobbyId() {
     return currentLobbyId;
 }
 
-export function navigateToLobbyPage(lobbyId = getCurrentLobbyId()) {
+export async function navigateToLobbyPage(lobbyId = getCurrentLobbyId()) {
     if (!lobbyId) {
         console.error("Cannot return to the lobby page without a lobby ID.");
-        return;
+        return false;
     }
 
-    
+    const userId = authentication.getUserId();
+    if (!userId) {
+        console.error("Cannot return to the lobby page without an authenticated user.");
+        return false;
+    }
+
+    const playerRef = realtimeDB.ref(
+        realtimeDB.getDatabase(),
+        `lobbies/${lobbyId}/players/${userId}`
+    );
+
+    try {
+        await realtimeDB.onDisconnect(playerRef).cancel();
+    } catch (error) {
+        console.error("Failed to preserve lobby membership before navigation:", error);
+        return false;
+    }
+
     const lobbyPage = new URL("./lobby.html", import.meta.url);
     lobbyPage.searchParams.set("lobbyId", lobbyId);
     window.location.href = lobbyPage.href;
+    return true;
 }
 
 export function setCurrentLobbyId(lobbyId) {
@@ -224,10 +242,6 @@ function attachLobbyListener(userId, lobbyId, roomData) {
                 );
                 await realtimeDB.onDisconnect(playerRef).cancel();
                 window.location.href = minigamePage;
-
-                window.addEventListener('beforeunload', async (event) => {
-                    await leaveLobby(userId, lobbyId);
-                });
             } catch (error) {
                 isRedirectingToGame = false;
                 console.error('Failed to prepare lobby connection for game navigation:', error);

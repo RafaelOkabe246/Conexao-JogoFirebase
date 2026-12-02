@@ -83,7 +83,7 @@ class SevenPlayerManager{
         });
     }
     redirectToLobbyPage() {
-        navigateToLobbyPage(this.lobbyId);
+        return navigateToLobbyPage(this.lobbyId);
     }
 
     async allPlayersEndedGame() {
