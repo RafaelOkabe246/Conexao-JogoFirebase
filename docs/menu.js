@@ -101,6 +101,16 @@ if(leaveBtn) {
         const userId = authentication.getUserId();
         const lobbyId = lobby.getCurrentLobbyId();
 
+        //if user is host, remove the lobby from the database and redirect all players to the menu page
+        if (lobby.isHost()) {
+            const removed = await lobby.removeLobby(lobbyId);
+            if (!removed) {
+                return;
+            }
+            window.location.href = "./index.html";
+            return;
+        }
+
         if (!userId || !lobbyId) {
             console.error("Cannot leave lobby without an authenticated user and lobby.");
             return;

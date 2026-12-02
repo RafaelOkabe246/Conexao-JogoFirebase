@@ -4,7 +4,7 @@ import * as menu from "./menu.js";
 
 let currentLobbyId = null; // Store the current lobby ID
 
-let isHost = false; // Store whether the current user is the host
+let currentUserIsHost = false; // Store whether the current user is the host
 let lobbyListenerUnsubscribe = null;
 
 async function setPlayerConnected(userId, lobbyId) {
@@ -57,6 +57,50 @@ export async function navigateToLobbyPage(lobbyId = getCurrentLobbyId()) {
 
 export function setCurrentLobbyId(lobbyId) {
     currentLobbyId = lobbyId;
+}
+
+export function isHost() {
+    return currentUserIsHost;
+}
+
+export async function removeLobby(lobbyId = getCurrentLobbyId()) {
+    if (!lobbyId) {
+        console.error("Cannot remove a lobby without a lobby ID.");
+        return false;
+    }
+
+    const userId = authentication.getUserId();
+    if (!userId) {
+        console.error("Cannot remove a lobby without an authenticated user.");
+        return false;
+    }
+
+    const lobbyRef = realtimeDB.ref(realtimeDB.getDatabase(), `lobbies/${lobbyId}`);
+
+    try {
+        const snapshot = await realtimeDB.get(lobbyRef);
+        if (!snapshot.exists()) {
+            console.error(`Lobby ${lobbyId} does not exist.`);
+            return false;
+        }
+
+        if (snapshot.val().host !== userId) {
+            console.error(`User ${userId} is not the host of lobby ${lobbyId}.`);
+            return false;
+        }
+
+        await realtimeDB.remove(lobbyRef);
+        if (lobbyListenerUnsubscribe) {
+            lobbyListenerUnsubscribe();
+            lobbyListenerUnsubscribe = null;
+        }
+        currentLobbyId = null;
+        currentUserIsHost = false;
+        return true;
+    } catch (error) {
+        console.error(`Failed to remove lobby ${lobbyId}:`, error);
+        return false;
+    }
 }
 
 export async function createLobby() {
@@ -177,7 +221,7 @@ export async function initializeLobby(userId, lobbyId) {
 function attachLobbyListener(userId, lobbyId, roomData) {
     const lobbyRef = realtimeDB.ref(realtimeDB.getDatabase(), `lobbies/${lobbyId}`);
     currentLobbyId = lobbyId;
-    isHost = roomData.host === userId;
+    currentUserIsHost = roomData.host === userId;
 
     if (lobbyListenerUnsubscribe) {
         lobbyListenerUnsubscribe();
@@ -187,6 +231,14 @@ function attachLobbyListener(userId, lobbyId, roomData) {
     lobbyListenerUnsubscribe = realtimeDB.onValue(lobbyRef, async (snapshot) => {
         const updatedRoomData = snapshot.val();
         if (!updatedRoomData) {
+            console.log(`Lobby ${lobbyId} was removed. Redirecting to the menu.`);
+            if (lobbyListenerUnsubscribe) {
+                lobbyListenerUnsubscribe();
+                lobbyListenerUnsubscribe = null;
+            }
+            currentLobbyId = null;
+            currentUserIsHost = false;
+            window.location.href = "./index.html";
             return;
         }
         console.log(`Lobby ${lobbyId} updated:`, updatedRoomData);
@@ -217,10 +269,10 @@ function attachLobbyListener(userId, lobbyId, roomData) {
             readyBtn.textContent = updatedRoomData.players[userId].ready ? "Not Ready" : "Ready";
         }
         if (lobbyInfo) {
-            lobbyInfo.textContent = isHost ? "You are the host." : "Waiting for the host to start the game.";
+            lobbyInfo.textContent = currentUserIsHost ? "You are the host." : "Waiting for the host to start the game.";
         }
 
-        if (isHost) {
+        if (currentUserIsHost) {
             const allReady = checkAllPlayersReady(lobbyRef, updatedRoomData);
             if (allReady) {
                 menu.showStartGameButton();
@@ -316,7 +368,7 @@ export async function getCurrrentLobbyId(){
 export async function leaveLobby(userId, lobbyId) {
     console.log(`Leaving lobby ${lobbyId} for user ${userId}`);
 
-    if(isHost) {
+    if(currentUserIsHost) {
         // If the user is the host, update the lobby status to 'ended'
         const lobbyRef = realtimeDB.ref(realtimeDB.getDatabase(), `lobbies/${lobbyId}`);
         await realtimeDB.update(lobbyRef, { status: 'ended' });
@@ -335,7 +387,7 @@ export async function leaveLobby(userId, lobbyId) {
         lobbyListenerUnsubscribe = null;
     }
     currentLobbyId = null;
-    isHost = false;
+    currentUserIsHost = false;
 }
 
 export async function toggleReadyStatus() {
